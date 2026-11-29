@@ -113,7 +113,7 @@ public static class BankingEndpoints
             .WithName("ListBankAccountTransactions")
             .WithDescription("Lists a bank account's most recent transactions (deposits, withdrawals, transfers), newest first.");
 
-        group.MapPut("bank-accounts/{number}/deposit", async (
+        group.MapPost("bank-accounts/{number}/deposit", async (
                 string number,
                 DepositRequest request,
                 [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey,
@@ -148,7 +148,7 @@ public static class BankingEndpoints
             .WithName("DepositToBankAccount")
             .WithDescription("Deposits cash into a bank account.");
 
-        group.MapPut("bank-accounts/{number}/withdraw", async (
+        group.MapPost("bank-accounts/{number}/withdraw", async (
                 string number,
                 WithdrawRequest request,
                 [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey,
@@ -184,7 +184,7 @@ public static class BankingEndpoints
             .WithName("WithdrawFromBankAccount")
             .WithDescription("Withdraws cash from a bank account, e.g. for an ATM.");
 
-        group.MapPut("bank-accounts/{number}/transaction", async (
+        group.MapPost("bank-accounts/{number}/transaction", async (
                 string number,
                 TransferRequest request,
                 [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey,
