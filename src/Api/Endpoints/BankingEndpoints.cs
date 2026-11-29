@@ -113,8 +113,6 @@ public static class BankingEndpoints
             .WithName("ListBankAccountTransactions")
             .WithDescription("Lists a bank account's most recent transactions (deposits, withdrawals, transfers), newest first.");
 
-        // POST rather than the Central API's PUT: Reforger's REST client sends only GET and POST,
-        // and this is the surface the mod calls.
         group.MapPost("bank-accounts/{number}/deposit", async (
                 string number,
                 DepositRequest request,

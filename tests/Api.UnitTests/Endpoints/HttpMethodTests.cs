@@ -10,19 +10,14 @@ using Xunit;
 
 namespace ELifeRPG.Bridge.Api.UnitTests.Endpoints;
 
-/// <summary>
-/// Reforger's REST client sends only GET and POST, and every route here is called by the mod — so a
-/// PUT, PATCH or DELETE route would be unreachable from the game. The Bridge proxies to the Central
-/// API's own verbs through Kiota; this guards only its mod-facing surface.
-/// </summary>
+/// <summary>Reforger's REST client can only send GET and POST.</summary>
 public sealed class HttpMethodTests
 {
     [Fact]
     public void EveryRoute_IsGetOrPost()
     {
         var builder = WebApplication.CreateSlimBuilder();
-        // Only so the handlers' service parameters are recognised as services rather than inferred
-        // as request bodies; nothing is called.
+        // Registered so handler parameters aren't inferred as request bodies.
         builder.Services.AddSingleton(new EliferpgApiClient(new HttpClientRequestAdapter(new AnonymousAuthenticationProvider())));
         builder.Services.AddSingleton<PlayerSessionTracker>();
         builder.Services.AddSingleton<DependencyHealthCache>();

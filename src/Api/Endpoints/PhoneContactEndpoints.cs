@@ -81,8 +81,6 @@ public static class PhoneContactEndpoints
             .WithName("RenamePhoneContact")
             .WithDescription("Renames a saved contact.");
 
-        // POST rather than the Central API's DELETE: Reforger's REST client sends only GET and POST,
-        // and this is the surface the mod calls.
         group.MapPost("phones/{phoneId:guid}/apps/contacts/entries/{contactId:guid}/remove", async (
                 Guid phoneId,
                 Guid contactId,

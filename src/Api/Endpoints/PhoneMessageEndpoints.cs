@@ -168,8 +168,6 @@ public static class PhoneMessageEndpoints
             .WithName("BlockPhoneNumber")
             .WithDescription("Blocks a number. Messages from it are dropped silently — the sender still sees them as sent. Idempotent.");
 
-        // POST rather than the Central API's DELETE: Reforger's REST client sends only GET and POST,
-        // and this is the surface the mod calls.
         group.MapPost("phones/{phoneId:guid}/apps/messages/blocks/{number}/remove", async (
                 Guid phoneId,
                 string number,
