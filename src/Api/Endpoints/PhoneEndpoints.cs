@@ -36,7 +36,7 @@ public static class PhoneEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithName("ProvisionPhone")
-            .WithDescription("Provisions a phone with a fresh number and a PIN, registered to a character. Ships powered off, with its system apps installed — Bank and Map come from the store. The PIN is 4-8 digits and is never readable back.");
+            .WithDescription("Provisions a phone with a fresh number, registered to a character. Ships powered off, with its system apps installed — Bank and Map come from the store. The PIN is optional: 4-8 digits, never readable back, and a phone provisioned without one is open to whoever holds it. Every new phone starts with setupCompleted false, so the mod can offer first-launch setup.");
 
         group.MapGet("characters/{characterId:guid}/phones", async (
                 Guid characterId,
@@ -65,7 +65,7 @@ public static class PhoneEndpoints
             .Produces<PhoneSummary>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetPhone")
-            .WithDescription("Gets a phone: its number, status, power state, blocklist, installed apps and preferences — everything needed to rebuild it after a restart. Never its PIN.");
+            .WithDescription("Gets a phone: its number, status, power state, blocklist, installed apps and preferences — everything needed to rebuild it after a restart. hasPin and setupCompleted tell a restored phone whether to start on the lock screen, the setup screen, or neither. Never the PIN itself.");
 
         group.MapPost("phones/{phoneId:guid}/power", async (
                 Guid phoneId,
@@ -115,7 +115,50 @@ public static class PhoneEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status410Gone)
             .WithName("ChangePhonePin")
-            .WithDescription("Sets a new PIN. Takes the owner, or the current PIN from whoever else is holding the phone — so whoever picks one up and knows the code can lock the previous owner out.");
+            .WithDescription("Sets a new PIN and marks the phone as set up. The owner needs no current PIN — this is what first-launch setup and \"Forgot PIN?\" use. Anyone else must send the current PIN (or none, on a phone without one), so whoever picks a phone up and knows the code can lock the previous owner out until they reset it.");
+
+        group.MapPost("phones/{phoneId:guid}/pin/remove", async (
+                Guid phoneId,
+                PhoneActorRequest request,
+                EliferpgApiClient apiClient,
+                CancellationToken cancellationToken) =>
+            {
+                return await ApiCallExtensions.ExecuteAsync(
+                    () => apiClient.Api.Phones[phoneId].Pin.DeleteAsync(
+                        configuration =>
+                        {
+                            configuration.QueryParameters.CharacterId = request.CharacterId;
+                            configuration.QueryParameters.Pin = request.Pin;
+                        },
+                        cancellationToken),
+                    _ => Results.Ok());
+            })
+            .Produces(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithName("RemovePhonePin")
+            .WithDescription("Removes the PIN, leaving the phone open to whoever holds it, and marks it as set up — also how an owner chooses \"no PIN\" on first launch. Same gate as changing the PIN. Idempotent.");
+
+        group.MapPost("phones/{phoneId:guid}/unlock", async (
+                Guid phoneId,
+                UnlockPhoneRequest request,
+                EliferpgApiClient apiClient,
+                CancellationToken cancellationToken) =>
+            {
+                return await ApiCallExtensions.ExecuteAsync(
+                    () => apiClient.Api.Phones[phoneId].Unlock.PostAsync(
+                        new ApiModels.UnlockPhoneRequestDto { CharacterId = request.CharacterId, Pin = request.Pin },
+                        cancellationToken: cancellationToken),
+                    _ => Results.Ok());
+            })
+            .Produces(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .WithName("UnlockPhone")
+            .WithDescription("Checks a PIN typed on the lock screen, so the gameserver keeps no copy of it. 200 if the phone opens: always for its owner, always when it has no PIN, otherwise only with the right PIN (403). After 5 wrong PINs the phone refuses every non-owner attempt for 30 seconds with 429; retryAfter in the problem body (and the Retry-After header) says how many seconds. The owner is never counted or refused.");
 
         group.MapGet("phones/{phoneId:guid}/preferences", async (
                 Guid phoneId,
@@ -267,7 +310,7 @@ public static class PhoneEndpoints
     }
 }
 
-public sealed record ProvisionPhoneRequest(Guid CharacterId, string Pin);
+public sealed record ProvisionPhoneRequest(Guid CharacterId, string? Pin = null);
 
 public sealed record ProvisionedPhone(Guid PhoneId, string Number);
 
@@ -276,6 +319,8 @@ public sealed record SetPhonePowerRequest(Guid CharacterId, bool IsPoweredOn, st
 public sealed record PhonePowerState(bool IsPoweredOn);
 
 public sealed record ChangePhonePinRequest(Guid CharacterId, string NewPin, string? Pin = null);
+
+public sealed record UnlockPhoneRequest(Guid CharacterId, string? Pin = null);
 
 /// <summary>The acting character for a platform command, plus the PIN when they are not the owner.</summary>
 public sealed record PhoneActorRequest(Guid CharacterId, string? Pin = null);
@@ -357,6 +402,8 @@ public sealed record PhoneSummary(
     Guid RegisteredTo,
     PhoneStatus Status,
     bool IsPoweredOn,
+    bool HasPin,
+    bool SetupCompleted,
     IReadOnlyList<string> BlockedNumbers,
     IReadOnlyList<string> InstalledApps,
     PhonePreferences Preferences)
@@ -367,6 +414,8 @@ public sealed record PhoneSummary(
         source.RegisteredTo!.Value,
         FromCentralApi(source.Status),
         source.IsPoweredOn ?? false,
+        source.HasPin ?? false,
+        source.SetupCompleted ?? false,
         source.BlockedNumbers ?? [],
         source.InstalledApps ?? [],
         PhonePreferences.Create(source.Preferences));

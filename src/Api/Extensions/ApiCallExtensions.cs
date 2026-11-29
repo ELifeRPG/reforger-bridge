@@ -1,3 +1,5 @@
+using System.Globalization;
+using Microsoft.Net.Http.Headers;
 using ApiModels = ELifeRPG.BackendApiClient.Models;
 
 namespace ELifeRPG.Bridge.Api.Extensions;
@@ -28,6 +30,7 @@ public static class ApiCallExtensions
     /// Passes a Central API problem on to the mod, including <c>code</c> (e.g. insufficient_balance)
     /// and <c>retryable</c> when the Central API sets them, so the mod can tell a refusal from a
     /// conflict worth resending.
+    /// <c>Retry-After</c> is also copied into the body as <c>retryAfter</c>: the mod can only read bodies.
     /// </summary>
     public static IResult ToProblem(ApiModels.ProblemDetails problem)
     {
@@ -42,10 +45,29 @@ public static class ApiCallExtensions
             extensions["retryable"] = retryable;
         }
 
-        return Results.Problem(
+        var retryAfter = problem.ResponseHeaders
+            .FirstOrDefault(header => string.Equals(header.Key, HeaderNames.RetryAfter, StringComparison.OrdinalIgnoreCase))
+            .Value?.FirstOrDefault();
+        if (int.TryParse(retryAfter, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
+        {
+            extensions["retryAfter"] = seconds;
+        }
+
+        var result = Results.Problem(
             title: problem.Title,
             detail: problem.Detail,
             statusCode: problem.ResponseStatusCode,
             extensions: extensions);
+
+        return retryAfter is null ? result : new WithRetryAfter(result, retryAfter);
+    }
+
+    private sealed class WithRetryAfter(IResult inner, string retryAfter) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            httpContext.Response.Headers.RetryAfter = retryAfter;
+            return inner.ExecuteAsync(httpContext);
+        }
     }
 }
