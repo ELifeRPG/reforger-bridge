@@ -81,7 +81,7 @@ public static class PhoneContactEndpoints
             .WithName("RenamePhoneContact")
             .WithDescription("Renames a saved contact.");
 
-        group.MapDelete("phones/{phoneId:guid}/apps/contacts/entries/{contactId:guid}", async (
+        group.MapPost("phones/{phoneId:guid}/apps/contacts/entries/{contactId:guid}/remove", async (
                 Guid phoneId,
                 Guid contactId,
                 EliferpgApiClient apiClient,
