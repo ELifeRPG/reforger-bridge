@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using ELifeRPG.Bridge.Api.Extensions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -64,5 +66,38 @@ public sealed class ApiCallExtensionsTests
         Assert.False(problem.Extensions.ContainsKey("code"));
         Assert.False(problem.Extensions.ContainsKey("retryable"));
     }
-}
 
+    [Fact]
+    public async Task ToProblem_PassesOnRetryAfterAsHeaderAndBodyField()
+    {
+        var result = ApiCallExtensions.ToProblem(new ApiModels.ProblemDetails
+        {
+            Title = "Too many wrong PINs; try again later",
+            ResponseStatusCode = 429,
+            ResponseHeaders = new Dictionary<string, IEnumerable<string>> { ["retry-after"] = ["30"] },
+        });
+
+        var context = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider(),
+        };
+        context.Response.Body = new MemoryStream();
+
+        await result.ExecuteAsync(context);
+
+        Assert.Equal(429, context.Response.StatusCode);
+        Assert.Equal("30", context.Response.Headers.RetryAfter.ToString());
+        context.Response.Body.Position = 0;
+        using var body = await JsonDocument.ParseAsync(context.Response.Body);
+        Assert.Equal(30, body.RootElement.GetProperty("retryAfter").GetInt32());
+    }
+
+    [Fact]
+    public void ToProblem_WithoutRetryAfter_StaysAPlainProblem()
+    {
+        var result = ApiCallExtensions.ToProblem(new ApiModels.ProblemDetails { Title = "Wrong PIN", ResponseStatusCode = 403 });
+
+        var problem = Assert.IsAssignableFrom<ProblemHttpResult>(result).ProblemDetails;
+        Assert.False(problem.Extensions.ContainsKey("retryAfter"));
+    }
+}

@@ -25,6 +25,8 @@ public sealed class PhoneMapperTests
             RegisteredTo = owner,
             Status = "Active",
             IsPoweredOn = true,
+            HasPin = true,
+            SetupCompleted = true,
             BlockedNumbers = ["87654321"],
             InstalledApps = ["Messages", "Contacts"],
         });
@@ -34,14 +36,18 @@ public sealed class PhoneMapperTests
         Assert.Equal(owner, summary.RegisteredTo);
         Assert.Equal(PhoneStatus.Active, summary.Status);
         Assert.True(summary.IsPoweredOn);
+        Assert.True(summary.HasPin);
+        Assert.True(summary.SetupCompleted);
         Assert.Equal(["87654321"], summary.BlockedNumbers);
         Assert.Equal(["Messages", "Contacts"], summary.InstalledApps);
 
         // The Central API never returns a PIN on a read, and the Bridge's own shape has nowhere to
-        // put one. Asserted as a property of the type so adding a field named Pin fails here.
+        // put one. Asserted as a property of the type so adding a field that could carry one fails
+        // here — HasPin is fine, it is only a flag.
         Assert.DoesNotContain(
             typeof(PhoneSummary).GetProperties(),
-            property => property.Name.Contains("Pin", StringComparison.OrdinalIgnoreCase));
+            property => property.PropertyType == typeof(string)
+                && property.Name.Contains("Pin", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
