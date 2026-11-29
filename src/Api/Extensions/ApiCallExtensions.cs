@@ -1,3 +1,5 @@
+using System.Globalization;
+using Microsoft.Net.Http.Headers;
 using ApiModels = ELifeRPG.BackendApiClient.Models;
 
 namespace ELifeRPG.Bridge.Api.Extensions;
@@ -28,6 +30,10 @@ public static class ApiCallExtensions
     /// Passes a Central API problem on to the mod, including <c>code</c> (e.g. insufficient_balance)
     /// and <c>retryable</c> when the Central API sets them, so the mod can tell a refusal from a
     /// conflict worth resending.
+    ///
+    /// A <c>Retry-After</c> header (a 429 from the phone lock screen, for one) is passed on as the
+    /// header and also as <c>retryAfter</c> in the body, in seconds. The body copy is the one the mod
+    /// can actually use: Enfusion's REST callback hands it the body, not the headers.
     /// </summary>
     public static IResult ToProblem(ApiModels.ProblemDetails problem)
     {
@@ -42,10 +48,30 @@ public static class ApiCallExtensions
             extensions["retryable"] = retryable;
         }
 
-        return Results.Problem(
+        var retryAfter = problem.ResponseHeaders
+            .FirstOrDefault(header => string.Equals(header.Key, HeaderNames.RetryAfter, StringComparison.OrdinalIgnoreCase))
+            .Value?.FirstOrDefault();
+        if (int.TryParse(retryAfter, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
+        {
+            extensions["retryAfter"] = seconds;
+        }
+
+        var result = Results.Problem(
             title: problem.Title,
             detail: problem.Detail,
             statusCode: problem.ResponseStatusCode,
             extensions: extensions);
+
+        return retryAfter is null ? result : new WithRetryAfter(result, retryAfter);
+    }
+
+    /// <summary>Sets the header, then lets the problem write itself as usual.</summary>
+    private sealed class WithRetryAfter(IResult inner, string retryAfter) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            httpContext.Response.Headers.RetryAfter = retryAfter;
+            return inner.ExecuteAsync(httpContext);
+        }
     }
 }
