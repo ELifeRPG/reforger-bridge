@@ -117,10 +117,11 @@ public static class PhoneEndpoints
             .WithName("ChangePhonePin")
             .WithDescription("Sets a new PIN and marks the phone as set up. The owner needs no current PIN — this is what first-launch setup and \"Forgot PIN?\" use. Anyone else must send the current PIN (or none, on a phone without one), so whoever picks a phone up and knows the code can lock the previous owner out until they reset it.");
 
-        group.MapDelete("phones/{phoneId:guid}/pin", async (
+        // POST rather than the Central API's DELETE: Reforger's REST client sends only GET and POST,
+        // and this is the surface the mod calls. The actor travels in the body accordingly.
+        group.MapPost("phones/{phoneId:guid}/pin/remove", async (
                 Guid phoneId,
-                Guid characterId,
-                string? pin,
+                PhoneActorRequest request,
                 EliferpgApiClient apiClient,
                 CancellationToken cancellationToken) =>
             {
@@ -128,8 +129,8 @@ public static class PhoneEndpoints
                     () => apiClient.Api.Phones[phoneId].Pin.DeleteAsync(
                         configuration =>
                         {
-                            configuration.QueryParameters.CharacterId = characterId;
-                            configuration.QueryParameters.Pin = pin;
+                            configuration.QueryParameters.CharacterId = request.CharacterId;
+                            configuration.QueryParameters.Pin = request.Pin;
                         },
                         cancellationToken),
                     _ => Results.Ok());
