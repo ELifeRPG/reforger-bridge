@@ -117,8 +117,6 @@ public static class PhoneEndpoints
             .WithName("ChangePhonePin")
             .WithDescription("Sets a new PIN and marks the phone as set up. The owner needs no current PIN — this is what first-launch setup and \"Forgot PIN?\" use. Anyone else must send the current PIN (or none, on a phone without one), so whoever picks a phone up and knows the code can lock the previous owner out until they reset it.");
 
-        // POST rather than the Central API's DELETE: Reforger's REST client sends only GET and POST,
-        // and this is the surface the mod calls. The actor travels in the body accordingly.
         group.MapPost("phones/{phoneId:guid}/pin/remove", async (
                 Guid phoneId,
                 PhoneActorRequest request,
@@ -313,7 +311,6 @@ public static class PhoneEndpoints
     }
 }
 
-/// <summary><paramref name="Pin"/> may be omitted or empty for a phone with no PIN.</summary>
 public sealed record ProvisionPhoneRequest(Guid CharacterId, string? Pin = null);
 
 public sealed record ProvisionedPhone(Guid PhoneId, string Number);
@@ -324,7 +321,6 @@ public sealed record PhonePowerState(bool IsPoweredOn);
 
 public sealed record ChangePhonePinRequest(Guid CharacterId, string NewPin, string? Pin = null);
 
-/// <summary>The character at the lock screen and the PIN they typed. The owner may send anything.</summary>
 public sealed record UnlockPhoneRequest(Guid CharacterId, string? Pin = null);
 
 /// <summary>The acting character for a platform command, plus the PIN when they are not the owner.</summary>
@@ -400,9 +396,6 @@ public sealed record StoreApp(string Key, string DisplayName, bool IsInstalled)
 /// <summary>
 /// Note what is absent: the PIN. The Central API never returns it on any read, and neither does this
 /// — a response that echoed it would hand it to anyone who can reach the Bridge.
-/// <paramref name="HasPin"/> and <paramref name="SetupCompleted"/> say only whether there is one and
-/// whether the owner has chosen yet: no PIN and not set up means show first-launch setup; no PIN and
-/// set up means the owner chose none.
 /// </summary>
 public sealed record PhoneSummary(
     Guid PhoneId,

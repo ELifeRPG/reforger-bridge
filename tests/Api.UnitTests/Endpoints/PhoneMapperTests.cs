@@ -42,8 +42,7 @@ public sealed class PhoneMapperTests
         Assert.Equal(["Messages", "Contacts"], summary.InstalledApps);
 
         // The Central API never returns a PIN on a read, and the Bridge's own shape has nowhere to
-        // put one. Asserted as a property of the type so adding a field that could carry one fails
-        // here — HasPin is fine, it is only a flag.
+        // put one. Asserted as a property of the type so adding a string field named Pin fails here.
         Assert.DoesNotContain(
             typeof(PhoneSummary).GetProperties(),
             property => property.PropertyType == typeof(string)
