@@ -76,7 +76,8 @@ public sealed class StatusMappingTests
         var summary = CharacterSummary.Create(new ApiModels.CharacterDto
         {
             CharacterId = characterId,
-            Name = "Tester",
+            Name = new ApiModels.CharacterNameDto { First = "Max", Last = "Mustermann" },
+            Appearance = new ApiModels.CharacterAppearanceDto { SkinTone = "white", Head = "white_02" },
             // Deliberately populated: Core still sends these, and the Bridge must drop them.
             SessionActive = true,
             SessionStartedAt = DateTimeOffset.UnixEpoch,
@@ -84,12 +85,45 @@ public sealed class StatusMappingTests
         });
 
         Assert.Equal(characterId, summary.CharacterId);
-        Assert.Equal("Tester", summary.Name);
+        Assert.Equal(new CharacterName("Max", "Mustermann"), summary.Name);
+        Assert.Equal(new CharacterAppearance("white", "white_02"), summary.Appearance);
 
         // Asserted on the type so re-adding a session field fails here rather than quietly widening
         // the mod-facing contract again.
         Assert.DoesNotContain(
             typeof(CharacterSummary).GetProperties(),
             property => property.Name.Contains("Session", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void CreateCharacterRequest_PassesNameAndAppearanceToCoreUnchanged()
+    {
+        var accountId = Guid.NewGuid();
+        var request = new CreateCharacterRequest(
+            Guid.NewGuid(), new CharacterName("jürgen", "Müller"), new CharacterAppearance("White", "white_02"));
+
+        var central = request.ToCentral(accountId);
+
+        Assert.Equal(accountId, central.AccountId);
+        Assert.Equal("jürgen", central.Name!.First);
+        Assert.Equal("Müller", central.Name.Last);
+        Assert.Equal("White", central.Appearance!.SkinTone);
+        Assert.Equal("white_02", central.Appearance.Head);
+    }
+
+    [Fact]
+    public void CreateCharacterRequest_SendsMissingObjectsAsEmptyStrings_SoCoreValidatesThem()
+    {
+        // System.Text.Json binds a JSON null into these non-nullable members. Sent on as null, Kiota
+        // would omit the properties and Core would answer with a bodiless 400; empty strings reach
+        // Core's validation and come back as an "Invalid name" problem the mod can show.
+        var request = new CreateCharacterRequest(Guid.NewGuid(), null!, null!);
+
+        var central = request.ToCentral(Guid.NewGuid());
+
+        Assert.Equal(string.Empty, central.Name!.First);
+        Assert.Equal(string.Empty, central.Name.Last);
+        Assert.Equal(string.Empty, central.Appearance!.SkinTone);
+        Assert.Equal(string.Empty, central.Appearance.Head);
     }
 }
