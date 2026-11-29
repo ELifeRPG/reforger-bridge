@@ -4,7 +4,7 @@ icon: lucide/landmark
 
 # Bookings
 
-Deposit, withdraw and transfer (`PUT bank-accounts/{number}/deposit`, `…/withdraw`, `…/transaction`) each make
+Deposit, withdraw and transfer (`POST bank-accounts/{number}/deposit`, `…/withdraw`, `…/transaction`; POST because Reforger sends only GET and POST) each make
 one booking in the Central API. Amounts go in as `amountCents` and come back as display text; see
 [Money](money.md).
 

@@ -115,7 +115,9 @@ public static class CompanyEndpoints
             .WithName("ListCompanyApplications")
             .WithDescription("Lists a company's applications. Requires ManageMembers permission in the company.");
 
-        group.MapPut("companies/{companyId:guid}/applications/{applicationId:guid}/confirm", async (
+        // POST rather than the Central API's PUT: Reforger's REST client sends only GET and POST,
+        // and this is the surface the mod calls.
+        group.MapPost("companies/{companyId:guid}/applications/{applicationId:guid}/confirm", async (
                 Guid companyId,
                 Guid applicationId,
                 ActingCharacterRequest request,
@@ -139,7 +141,7 @@ public static class CompanyEndpoints
             .WithName("ConfirmCompanyApplication")
             .WithDescription("Marks a pending application as InProgress. Requires ManageMembers permission in the company.");
 
-        group.MapPut("companies/{companyId:guid}/applications/{applicationId:guid}/accept", async (
+        group.MapPost("companies/{companyId:guid}/applications/{applicationId:guid}/accept", async (
                 Guid companyId,
                 Guid applicationId,
                 ActingCharacterRequest request,
@@ -163,7 +165,7 @@ public static class CompanyEndpoints
             .WithName("AcceptCompanyApplication")
             .WithDescription("Accepts an application, adding the character as a member in the company's default position. Requires ManageMembers permission in the company.");
 
-        group.MapPut("companies/{companyId:guid}/applications/{applicationId:guid}/deny", async (
+        group.MapPost("companies/{companyId:guid}/applications/{applicationId:guid}/deny", async (
                 Guid companyId,
                 Guid applicationId,
                 ActingCharacterRequest request,

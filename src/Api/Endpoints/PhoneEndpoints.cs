@@ -184,7 +184,9 @@ public static class PhoneEndpoints
             .WithName("ListStoreApps")
             .WithDescription("Lists what the store offers and whether this phone already has each one. The phone's own system apps are not offered — they can be neither installed nor removed from here. Browsing happens on the handset, so this runs the app guard chain: a powered-off phone is 409.");
 
-        group.MapPut("phones/{phoneId:guid}/apps/{appKey}", async (
+        // POST rather than the Central API's PUT: Reforger's REST client sends only GET and POST,
+        // and this is the surface the mod calls.
+        group.MapPost("phones/{phoneId:guid}/apps/{appKey}/install", async (
                 Guid phoneId,
                 string appKey,
                 PhoneActorRequest request,
@@ -205,11 +207,12 @@ public static class PhoneEndpoints
             .WithName("InstallPhoneApp")
             .WithDescription("Installs an app. Every phone can run every app, system apps included — installing one is how a phone provisioned before that app existed receives it. Idempotent.");
 
-        group.MapDelete("phones/{phoneId:guid}/apps/{appKey}", async (
+        // POST rather than the Central API's DELETE: Reforger's REST client sends only GET and POST,
+        // and this is the surface the mod calls. The actor travels in the body accordingly.
+        group.MapPost("phones/{phoneId:guid}/apps/{appKey}/uninstall", async (
                 Guid phoneId,
                 string appKey,
-                Guid characterId,
-                string? pin,
+                PhoneActorRequest request,
                 EliferpgApiClient apiClient,
                 CancellationToken cancellationToken) =>
             {
@@ -217,8 +220,8 @@ public static class PhoneEndpoints
                     () => apiClient.Api.Phones[phoneId].Apps[appKey].DeleteAsync(
                         configuration =>
                         {
-                            configuration.QueryParameters.CharacterId = characterId;
-                            configuration.QueryParameters.Pin = pin;
+                            configuration.QueryParameters.CharacterId = request.CharacterId;
+                            configuration.QueryParameters.Pin = request.Pin;
                         },
                         cancellationToken),
                     _ => Results.Ok());
