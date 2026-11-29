@@ -1,1 +1,1 @@
-FROM mcr.microsoft.com/devcontainers/dotnet:2.1.4-11.0-preview@sha256:f759399802ad1c14979059653e9c08de6cff2af5b1f767e0596c72c9c5ca9b22
+FROM mcr.microsoft.com/devcontainers/dotnet:2.3.5-11.0@sha256:375b52bd26d117597baff3d65def1e03d05b9725a22215d132bb92d44d2639be
